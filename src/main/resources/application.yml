@@ -23,6 +23,14 @@ spring:
       # 骨架阶段无数据库环境，跳过启动时的连接校验，避免 MySQL 未启动导致应用无法启动
       initialization-fail-timeout: 0
 
+  # ---------- Redis ----------
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: 0
+      timeout: 3000ms
+
 # ---------- MyBatis-Plus ----------
 mybatis-plus:
   configuration:

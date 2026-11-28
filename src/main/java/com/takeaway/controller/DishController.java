@@ -67,4 +67,10 @@ public class DishController {
         dishService.enableOrDisable(id, status);
         return Result.success();
     }
+
+    /** 库存预热：把 DB 库存同步到 Redis（仅填充缺失 key） */
+    @PostMapping("/stock/warm-up")
+    public Result<Integer> warmUpStock() {
+        return Result.success(dishService.warmUpStock());
+    }
 }
