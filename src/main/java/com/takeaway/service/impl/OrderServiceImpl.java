@@ -23,6 +23,7 @@ import com.takeaway.mapper.DishMapper;
 import com.takeaway.mapper.OrderDetailMapper;
 import com.takeaway.mapper.OrdersMapper;
 import com.takeaway.mapper.ShoppingCartMapper;
+import com.takeaway.mq.OrderTimeoutSender;
 import com.takeaway.service.OrderService;
 import com.takeaway.service.StockService;
 import com.takeaway.vo.OrderSubmitVO;
@@ -34,6 +35,8 @@ import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
@@ -66,6 +69,7 @@ public class OrderServiceImpl implements OrderService {
     private final AddressBookMapper addressBookMapper;
     private final StockService stockService;
     private final RedissonClient redissonClient;
+    private final OrderTimeoutSender orderTimeoutSender;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -219,6 +223,15 @@ public class OrderServiceImpl implements OrderService {
         shoppingCartMapper.delete(new LambdaQueryWrapper<ShoppingCart>()
                 .eq(ShoppingCart::getUserId, userId));
 
+        // 事务提交后再投递延迟消息：避免事务回滚却已发出超时取消消息
+        Long orderId = orders.getId();
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                orderTimeoutSender.send(orderId);
+            }
+        });
+
         OrderSubmitVO vo = new OrderSubmitVO();
         vo.setId(orders.getId());
         vo.setOrderNumber(orders.getNumber());
@@ -274,6 +287,17 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void timeoutCancel(Long orderId) {
+        Orders orders = getOrder(orderId);
+        // 已支付/已取消的订单直接忽略，保证消息重复投递时幂等
+        if (!OrderConstant.PENDING_PAYMENT.equals(orders.getStatus())) {
+            return;
+        }
+        doCancel(orders, "订单超时未支付，系统自动取消");
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void adminCancel(OrdersCancelDTO dto) {
         Orders orders = getOrder(dto.getId());
         if (!OrderConstant.PENDING_PAYMENT.equals(orders.getStatus())
@@ -321,7 +345,7 @@ public class OrderServiceImpl implements OrderService {
         return new PageResult<>(page.getTotal(), records);
     }
 
-    /** 取消订单：状态置为已取消，已支付则同步标记退款 */
+    /** 取消订单：状态置为已取消，已支付则同步标记退款，并归还库存 */
     private void doCancel(Orders orders, String cancelReason) {
         Orders update = new Orders();
         update.setId(orders.getId());
@@ -331,6 +355,29 @@ public class OrderServiceImpl implements OrderService {
             update.setPayStatus(OrderConstant.REFUNDED);
         }
         ordersMapper.updateById(update);
+
+        restoreStock(orders.getId());
+    }
+
+    /** 取消订单时按明细归还 DB 与 Redis 库存 */
+    private void restoreStock(Long orderId) {
+        List<OrderDetail> details = orderDetailMapper.selectList(new LambdaQueryWrapper<OrderDetail>()
+                .eq(OrderDetail::getOrderId, orderId));
+        Map<Long, Integer> quantityMap = details.stream()
+                .collect(Collectors.groupingBy(OrderDetail::getDishId,
+                        Collectors.summingInt(OrderDetail::getNumber)));
+        for (Map.Entry<Long, Integer> entry : quantityMap.entrySet()) {
+            Long dishId = entry.getKey();
+            Integer number = entry.getValue();
+            dishMapper.update(null, new LambdaUpdateWrapper<Dish>()
+                    .setSql("stock = stock + {0}", number)
+                    .set(Dish::getUpdateTime, LocalDateTime.now())
+                    .eq(Dish::getId, dishId));
+            // Redis 中 key 已不存在（菜品被删除）时不回滚，避免产生幽灵库存
+            if (stockService.getStock(dishId) != null) {
+                stockService.rollback(dishId, number);
+            }
+        }
     }
 
     /** 校验并流转订单状态 */

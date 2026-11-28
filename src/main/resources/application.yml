@@ -31,6 +31,18 @@ spring:
       database: 0
       timeout: 3000ms
 
+  # ---------- RabbitMQ ----------
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: /
+    listener:
+      simple:
+        # 消费失败不无限重投，避免超时取消消息重复消费打爆日志
+        acknowledge-mode: auto
+
 # ---------- MyBatis-Plus ----------
 mybatis-plus:
   configuration:
