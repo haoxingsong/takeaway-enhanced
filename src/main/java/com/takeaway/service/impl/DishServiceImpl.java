@@ -15,6 +15,7 @@ import com.takeaway.mapper.CategoryMapper;
 import com.takeaway.mapper.DishFlavorMapper;
 import com.takeaway.mapper.DishMapper;
 import com.takeaway.service.DishService;
+import com.takeaway.service.StockService;
 import com.takeaway.vo.DishVO;
 import com.takeaway.vo.PageResult;
 import lombok.RequiredArgsConstructor;
@@ -41,6 +42,7 @@ public class DishServiceImpl implements DishService {
     private final DishMapper dishMapper;
     private final DishFlavorMapper dishFlavorMapper;
     private final CategoryMapper categoryMapper;
+    private final StockService stockService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -52,6 +54,8 @@ public class DishServiceImpl implements DishService {
         dish.setStatus(StatusConstant.DISABLE);
         dishMapper.insert(dish);
         saveFlavors(dish.getId(), dto.getFlavors());
+        // 新增菜品同步库存到 Redis
+        stockService.setStock(dish.getId(), dish.getStock());
     }
 
     @Override
@@ -65,6 +69,10 @@ public class DishServiceImpl implements DishService {
         // 上下架走独立接口，编辑不修改状态
         dish.setStatus(null);
         dishMapper.updateById(dish);
+        // 库存变更时同步覆盖 Redis 库存
+        if (dto.getStock() != null) {
+            stockService.setStock(dto.getId(), dto.getStock());
+        }
         // 口味整体覆盖：先删后插
         dishFlavorMapper.delete(new LambdaQueryWrapper<DishFlavor>()
                 .eq(DishFlavor::getDishId, dto.getId()));
@@ -84,6 +92,8 @@ public class DishServiceImpl implements DishService {
         dishMapper.deleteById(id);
         dishFlavorMapper.delete(new LambdaQueryWrapper<DishFlavor>()
                 .eq(DishFlavor::getDishId, id));
+        // 清理 Redis 库存 key
+        stockService.remove(id);
     }
 
     @Override
@@ -140,6 +150,11 @@ public class DishServiceImpl implements DishService {
         dish.setId(id);
         dish.setStatus(status);
         dishMapper.updateById(dish);
+    }
+
+    @Override
+    public int warmUpStock() {
+        return stockService.warmUpAll();
     }
 
     /** 批量保存口味 */

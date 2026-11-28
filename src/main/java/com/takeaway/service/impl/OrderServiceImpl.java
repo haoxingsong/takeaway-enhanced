@@ -1,8 +1,10 @@
 package com.takeaway.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.takeaway.common.constant.OrderConstant;
+import com.takeaway.common.constant.RedisKeyConstant;
 import com.takeaway.common.constant.StatusConstant;
 import com.takeaway.common.context.CurrentUser;
 import com.takeaway.common.context.UserContext;
@@ -22,10 +24,13 @@ import com.takeaway.mapper.OrderDetailMapper;
 import com.takeaway.mapper.OrdersMapper;
 import com.takeaway.mapper.ShoppingCartMapper;
 import com.takeaway.service.OrderService;
+import com.takeaway.service.StockService;
 import com.takeaway.vo.OrderSubmitVO;
 import com.takeaway.vo.OrderVO;
 import com.takeaway.vo.PageResult;
 import lombok.RequiredArgsConstructor;
+import org.redisson.api.RLock;
+import org.redisson.api.RedissonClient;
 import org.springframework.beans.BeanUtils;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,12 +39,14 @@ import org.springframework.util.StringUtils;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -57,6 +64,8 @@ public class OrderServiceImpl implements OrderService {
     private final ShoppingCartMapper shoppingCartMapper;
     private final DishMapper dishMapper;
     private final AddressBookMapper addressBookMapper;
+    private final StockService stockService;
+    private final RedissonClient redissonClient;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -85,6 +94,94 @@ public class OrderServiceImpl implements OrderService {
             }
         }
 
+        // 同一菜品不同口味合并为一次扣减，减少锁竞争与 Redis 往返
+        Map<Long, Integer> quantityMap = carts.stream()
+                .collect(Collectors.groupingBy(ShoppingCart::getDishId,
+                        Collectors.summingInt(ShoppingCart::getNumber)));
+
+        return deductStockAndCreateOrder(userId, addressBook, carts, dishMap, quantityMap, dto);
+    }
+
+    /**
+     * 库存扣减 + 生成订单，防超卖由三层保证：
+     * 1. Redis Lua 原子预减，前置拦截绝大部分无效请求；
+     * 2. Redisson 锁按 dishId 升序加锁，避免交叉死锁、降低 DB 热点竞争；
+     * 3. DB 条件更新 stock >= n 兜底，即使 Redis 数据异常也不会超卖。
+     * <p>
+     * 说明：锁在事务提交前释放，因此正确性不依赖锁，而由 Lua 原子性与 DB 条件更新保证。
+     */
+    private OrderSubmitVO deductStockAndCreateOrder(Long userId, AddressBook addressBook,
+                                                    List<ShoppingCart> carts, Map<Long, Dish> dishMap,
+                                                    Map<Long, Integer> quantityMap, OrdersSubmitDTO dto) {
+        List<Long> dishIds = quantityMap.keySet().stream().sorted().collect(Collectors.toList());
+        List<RLock> locks = new ArrayList<>(dishIds.size());
+        List<Long> deducted = new ArrayList<>(dishIds.size());
+        try {
+            lockAll(dishIds, locks);
+            for (Long dishId : dishIds) {
+                int number = quantityMap.get(dishId);
+                String dishName = dishMap.get(dishId).getName();
+
+                long remain = stockService.tryDeduct(dishId, number);
+                if (remain == StockService.NOT_INITIALIZED) {
+                    throw new BaseException("菜品「" + dishName + "」库存未初始化，请先执行库存预热");
+                }
+                if (remain < 0) {
+                    throw new BaseException("菜品「" + dishName + "」库存不足");
+                }
+                deducted.add(dishId);
+
+                // DB 兜底扣减：库存不足时影响行数为 0
+                int rows = dishMapper.update(null, new LambdaUpdateWrapper<Dish>()
+                        .setSql("stock = stock - {0}", number)
+                        .set(Dish::getUpdateTime, LocalDateTime.now())
+                        .eq(Dish::getId, dishId)
+                        .ge(Dish::getStock, number));
+                if (rows == 0) {
+                    throw new BaseException("菜品「" + dishName + "」库存不足");
+                }
+            }
+            return createOrder(userId, addressBook, carts, dishMap, dto);
+        } catch (RuntimeException e) {
+            // DB 由事务回滚，Redis 预减需手动补偿
+            for (Long dishId : deducted) {
+                stockService.rollback(dishId, quantityMap.get(dishId));
+            }
+            throw e;
+        } finally {
+            unlockAll(locks);
+        }
+    }
+
+    /** 按下单菜品顺序加锁，避免多菜品下单交叉死锁 */
+    private void lockAll(List<Long> dishIds, List<RLock> locks) {
+        for (Long dishId : dishIds) {
+            RLock lock = redissonClient.getLock(RedisKeyConstant.dishLockKey(dishId));
+            try {
+                if (!lock.tryLock(3, TimeUnit.SECONDS)) {
+                    throw new BaseException("下单人数过多，请稍后重试");
+                }
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new BaseException("下单被中断，请重试");
+            }
+            locks.add(lock);
+        }
+    }
+
+    /** 逆序释放锁，只释放当前线程持有的锁 */
+    private void unlockAll(List<RLock> locks) {
+        for (int i = locks.size() - 1; i >= 0; i--) {
+            RLock lock = locks.get(i);
+            if (lock.isHeldByCurrentThread()) {
+                lock.unlock();
+            }
+        }
+    }
+
+    /** 生成订单、明细并清空购物车 */
+    private OrderSubmitVO createOrder(Long userId, AddressBook addressBook, List<ShoppingCart> carts,
+                                      Map<Long, Dish> dishMap, OrdersSubmitDTO dto) {
         BigDecimal amount = carts.stream()
                 .map(ShoppingCart::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);

@@ -27,4 +27,11 @@ public interface DishService {
 
     /** 起售/停售 */
     void enableOrDisable(Long id, Integer status);
+
+    /**
+     * 库存预热：把 DB 库存同步到 Redis（仅填充缺失 key，不覆盖运行中数据）
+     *
+     * @return 处理的菜品数量
+     */
+    int warmUpStock();
 }
