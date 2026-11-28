@@ -30,6 +30,9 @@ public interface OrderService {
     /** C 端：取消订单 */
     void cancel(OrdersCancelDTO dto);
 
+    /** 系统：订单超时自动取消（由 MQ 延迟消息触发，幂等） */
+    void timeoutCancel(Long orderId);
+
     /** 管理端：商家取消订单 */
     void adminCancel(OrdersCancelDTO dto);
 
