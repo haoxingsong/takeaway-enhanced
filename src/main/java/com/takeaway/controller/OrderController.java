@@ -1,5 +1,7 @@
 package com.takeaway.controller;
 
+import com.takeaway.annotation.Idempotent;
+import com.takeaway.annotation.RateLimit;
 import com.takeaway.common.result.Result;
 import com.takeaway.dto.OrdersCancelDTO;
 import com.takeaway.dto.OrdersPageQueryDTO;
@@ -28,7 +30,9 @@ public class OrderController {
 
     private final OrderService orderService;
 
-    /** 提交订单 */
+    /** 提交订单：限流 + 幂等双重保护 */
+    @RateLimit(key = "order:submit", limit = 5, window = 10)
+    @Idempotent(key = "order:submit", expire = 10, message = "请勿重复提交订单")
     @PostMapping("/submit")
     public Result<OrderSubmitVO> submit(@Valid @RequestBody OrdersSubmitDTO dto) {
         return Result.success(orderService.submit(dto));

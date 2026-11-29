@@ -27,6 +27,16 @@ public class RedisKeyConstant {
         return PREFIX + "lock:dish:list:" + categoryId;
     }
 
+    /** 接口限流计数 key */
+    public static String rateLimitKey(String name, String identity) {
+        return PREFIX + "rate:" + name + ":" + identity;
+    }
+
+    /** 接口幂等标记 key */
+    public static String idempotentKey(String name, String identity, String sign) {
+        return PREFIX + "idem:" + name + ":" + identity + ":" + sign;
+    }
+
     private RedisKeyConstant() {
     }
 }
