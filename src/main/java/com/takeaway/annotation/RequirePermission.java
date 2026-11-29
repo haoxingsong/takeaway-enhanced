@@ -7,14 +7,14 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 数据权限注解（预留）
- * 基于角色做数据隔离，切面在后续阶段实现
+ * 数据权限注解
+ * 声明式校验登录用户角色，支持逗号分隔的多角色，切面见 PermissionAspect
  */
-@Target(ElementType.METHOD)
+@Target({ElementType.METHOD, ElementType.TYPE})
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 public @interface RequirePermission {
 
-    /** 所需角色 */
+    /** 所需角色，多个用英文逗号分隔，如 "ADMIN,EMPLOYEE" */
     String value();
 }

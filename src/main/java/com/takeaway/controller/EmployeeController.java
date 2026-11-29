@@ -1,6 +1,7 @@
 package com.takeaway.controller;
 
 import com.takeaway.annotation.OperationLog;
+import com.takeaway.annotation.RequirePermission;
 import com.takeaway.common.result.Result;
 import com.takeaway.dto.EmployeeDTO;
 import com.takeaway.dto.EmployeePageQueryDTO;
@@ -19,11 +20,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * 员工管理
+ * 员工管理（仅管理员可操作）
  */
 @RestController
 @RequestMapping("/api/admin/employee")
 @RequiredArgsConstructor
+@RequirePermission("ADMIN")
 public class EmployeeController {
 
     private final EmployeeService employeeService;
