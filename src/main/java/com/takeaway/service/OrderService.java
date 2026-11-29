@@ -33,6 +33,9 @@ public interface OrderService {
     /** 系统：订单超时自动取消（由 MQ 延迟消息触发，幂等） */
     void timeoutCancel(Long orderId);
 
+    /** 系统：退款审核通过后取消订单并归还库存 */
+    void cancelForRefund(Long orderId, String cancelReason);
+
     /** 管理端：商家取消订单 */
     void adminCancel(OrdersCancelDTO dto);
 

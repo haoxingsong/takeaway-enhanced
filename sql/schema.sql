@@ -225,6 +225,8 @@ CREATE TABLE `refund_record` (
   `amount`       DECIMAL(10,2) NOT NULL COMMENT '退款金额',
   `reason`       VARCHAR(255)  DEFAULT NULL COMMENT '退款原因',
   `status`       TINYINT       NOT NULL DEFAULT 1 COMMENT '状态:1申请中 2已退款 3已拒绝',
+  `audit_remark` VARCHAR(255)  DEFAULT NULL COMMENT '审核备注',
+  `audit_time`   DATETIME      DEFAULT NULL COMMENT '审核时间',
   `create_time`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
   `update_time`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),

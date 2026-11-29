@@ -6,7 +6,9 @@ import com.takeaway.common.result.Result;
 import com.takeaway.dto.OrdersCancelDTO;
 import com.takeaway.dto.OrdersPageQueryDTO;
 import com.takeaway.dto.OrdersSubmitDTO;
+import com.takeaway.dto.RefundApplyDTO;
 import com.takeaway.service.OrderService;
+import com.takeaway.service.RefundService;
 import com.takeaway.vo.OrderSubmitVO;
 import com.takeaway.vo.OrderVO;
 import com.takeaway.vo.PageResult;
@@ -29,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class OrderController {
 
     private final OrderService orderService;
+    private final RefundService refundService;
 
     /** 提交订单：限流 + 幂等双重保护 */
     @RateLimit(key = "order:submit", limit = 5, window = 10)
@@ -61,6 +64,14 @@ public class OrderController {
     @PutMapping("/cancel")
     public Result<Void> cancel(@Valid @RequestBody OrdersCancelDTO dto) {
         orderService.cancel(dto);
+        return Result.success();
+    }
+
+    /** 申请退款（已支付且待接单的订单） */
+    @Idempotent(key = "order:refund", expire = 5, message = "请勿重复提交退款申请")
+    @PostMapping("/refund")
+    public Result<Void> refund(@Valid @RequestBody RefundApplyDTO dto) {
+        refundService.apply(dto);
         return Result.success();
     }
 }
