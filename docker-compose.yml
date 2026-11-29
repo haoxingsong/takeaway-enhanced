@@ -1,0 +1,126 @@
+# ============================================================
+# 一键启动：MySQL 8 + Redis 7 + RabbitMQ 3.13 + 应用
+# 使用：docker compose up -d --build
+# 说明：MySQL 初始化脚本仅在数据卷为空时执行
+#       需要重新初始化：docker compose down -v
+# ============================================================
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: takeaway-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      MYSQL_DATABASE: takeaway
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 首次启动自动建表 + 初始化数据
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+      - ./sql/data.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$${MYSQL_ROOT_PASSWORD} --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - takeaway-net
+
+  redis:
+    image: redis:7-alpine
+    container_name: takeaway-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    networks:
+      - takeaway-net
+
+  rabbitmq:
+    image: rabbitmq:3.13-management
+    container_name: takeaway-rabbitmq
+    restart: unless-stopped
+    environment:
+      # 注意：guest 账号默认只允许 localhost 登录，容器间访问必须使用自定义账号
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USERNAME:-takeaway}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-takeaway123}
+    ports:
+      - "5672:5672"     # AMQP
+      - "15672:15672"   # 管理台 http://localhost:15672
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 15s
+      timeout: 10s
+      retries: 10
+      start_period: 30s
+    networks:
+      - takeaway-net
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: takeaway-app
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      # 容器内使用服务名访问，不能写 localhost
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: takeaway
+      DB_USERNAME: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_PORT: 5672
+      RABBITMQ_USERNAME: ${RABBITMQ_USERNAME:-takeaway}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD:-takeaway123}
+      JWT_SECRET: ${JWT_SECRET:-takeaway-enhanced-jwt-secret-key-please-change-in-production-2026}
+      ORDER_TIMEOUT_MINUTES: ${ORDER_TIMEOUT_MINUTES:-15}
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    volumes:
+      # 上传图片持久化，避免容器重建后丢失
+      - upload-data:/app/upload
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    networks:
+      - takeaway-net
+
+volumes:
+  mysql-data:
+  redis-data:
+  rabbitmq-data:
+  upload-data:
+
+networks:
+  takeaway-net:
+    driver: bridge
