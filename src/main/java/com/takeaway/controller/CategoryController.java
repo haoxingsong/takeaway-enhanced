@@ -1,5 +1,6 @@
 package com.takeaway.controller;
 
+import com.takeaway.annotation.OperationLog;
 import com.takeaway.common.result.Result;
 import com.takeaway.dto.CategoryDTO;
 import com.takeaway.dto.CategoryPageQueryDTO;
@@ -31,6 +32,7 @@ public class CategoryController {
     private final CategoryService categoryService;
 
     /** 新增分类 */
+    @OperationLog(module = "分类管理", value = "新增分类")
     @PostMapping
     public Result<Void> save(@Valid @RequestBody CategoryDTO dto) {
         categoryService.save(dto);
@@ -38,6 +40,7 @@ public class CategoryController {
     }
 
     /** 编辑分类 */
+    @OperationLog(module = "分类管理", value = "编辑分类")
     @PutMapping
     public Result<Void> update(@Valid @RequestBody CategoryDTO dto) {
         categoryService.update(dto);
@@ -45,6 +48,7 @@ public class CategoryController {
     }
 
     /** 删除分类 */
+    @OperationLog(module = "分类管理", value = "删除分类")
     @DeleteMapping
     public Result<Void> delete(@RequestParam Long id) {
         categoryService.delete(id);
@@ -64,6 +68,7 @@ public class CategoryController {
     }
 
     /** 启停用 */
+    @OperationLog(module = "分类管理", value = "修改分类状态")
     @PostMapping("/status/{status}")
     public Result<Void> enableOrDisable(@PathVariable Integer status, @RequestParam Long id) {
         categoryService.enableOrDisable(id, status);

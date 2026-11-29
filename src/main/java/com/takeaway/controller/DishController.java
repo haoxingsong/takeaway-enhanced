@@ -1,5 +1,6 @@
 package com.takeaway.controller;
 
+import com.takeaway.annotation.OperationLog;
 import com.takeaway.common.result.Result;
 import com.takeaway.dto.DishDTO;
 import com.takeaway.dto.DishPageQueryDTO;
@@ -29,6 +30,7 @@ public class DishController {
     private final DishService dishService;
 
     /** 新增菜品（含口味） */
+    @OperationLog(module = "菜品管理", value = "新增菜品")
     @PostMapping
     public Result<Void> save(@Valid @RequestBody DishDTO dto) {
         dishService.save(dto);
@@ -36,6 +38,7 @@ public class DishController {
     }
 
     /** 编辑菜品（含口味） */
+    @OperationLog(module = "菜品管理", value = "编辑菜品")
     @PutMapping
     public Result<Void> update(@Valid @RequestBody DishDTO dto) {
         dishService.update(dto);
@@ -43,6 +46,7 @@ public class DishController {
     }
 
     /** 删除菜品 */
+    @OperationLog(module = "菜品管理", value = "删除菜品")
     @DeleteMapping
     public Result<Void> delete(@RequestParam Long id) {
         dishService.delete(id);
@@ -62,6 +66,7 @@ public class DishController {
     }
 
     /** 起售/停售 */
+    @OperationLog(module = "菜品管理", value = "修改菜品状态")
     @PostMapping("/status/{status}")
     public Result<Void> enableOrDisable(@PathVariable Integer status, @RequestParam Long id) {
         dishService.enableOrDisable(id, status);

@@ -243,3 +243,23 @@ CREATE TABLE `favorite` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_dish` (`user_id`, `dish_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='收藏表';
+
+-- ------------------------------------------------------------
+-- 13. 操作日志表 operation_log（AOP 记录管理端写操作）
+-- ------------------------------------------------------------
+DROP TABLE IF EXISTS `operation_log`;
+CREATE TABLE `operation_log` (
+  `id`            BIGINT       NOT NULL COMMENT '主键',
+  `module`        VARCHAR(64)  DEFAULT NULL COMMENT '业务模块',
+  `description`   VARCHAR(255) DEFAULT NULL COMMENT '操作描述',
+  `method`        VARCHAR(255) DEFAULT NULL COMMENT '方法签名',
+  `params`        TEXT         DEFAULT NULL COMMENT '请求参数（截断）',
+  `operator_id`   BIGINT       DEFAULT NULL COMMENT '操作人ID',
+  `operator_name` VARCHAR(64)  DEFAULT NULL COMMENT '操作人账号',
+  `cost_time`     BIGINT       DEFAULT NULL COMMENT '耗时(毫秒)',
+  `success`       TINYINT      NOT NULL DEFAULT 1 COMMENT '是否成功:1成功 0失败',
+  `error_msg`     VARCHAR(500) DEFAULT NULL COMMENT '异常信息',
+  `create_time`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_create_time` (`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
