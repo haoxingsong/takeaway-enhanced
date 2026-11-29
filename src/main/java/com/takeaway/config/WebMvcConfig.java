@@ -32,7 +32,9 @@ public class WebMvcConfig implements WebMvcConfigurer {
                 // 放行登录接口（其余开放接口如 /doc.html、/v3/api-docs 不在 /api 下，天然不受拦截）
                 .excludePathPatterns(
                         "/api/admin/login",
-                        "/api/user/login"
+                        "/api/user/login",
+                        // 菜品浏览无需登录（小程序首页可直接看菜单）
+                        "/api/user/dish/list"
                 );
     }
 

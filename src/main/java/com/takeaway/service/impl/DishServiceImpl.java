@@ -14,6 +14,7 @@ import com.takeaway.entity.DishFlavor;
 import com.takeaway.mapper.CategoryMapper;
 import com.takeaway.mapper.DishFlavorMapper;
 import com.takeaway.mapper.DishMapper;
+import com.takeaway.service.DishCacheService;
 import com.takeaway.service.DishService;
 import com.takeaway.service.StockService;
 import com.takeaway.vo.DishVO;
@@ -43,6 +44,7 @@ public class DishServiceImpl implements DishService {
     private final DishFlavorMapper dishFlavorMapper;
     private final CategoryMapper categoryMapper;
     private final StockService stockService;
+    private final DishCacheService dishCacheService;
 
     @Override
     @Transactional(rollbackFor = Exception.class)
@@ -56,6 +58,8 @@ public class DishServiceImpl implements DishService {
         saveFlavors(dish.getId(), dto.getFlavors());
         // 新增菜品同步库存到 Redis
         stockService.setStock(dish.getId(), dish.getStock());
+        // 清除该分类的菜品列表缓存
+        dishCacheService.evict(dish.getCategoryId());
     }
 
     @Override
@@ -63,6 +67,10 @@ public class DishServiceImpl implements DishService {
     public void update(DishDTO dto) {
         if (dto.getId() == null) {
             throw new BaseException(ResultCode.PARAM_ERROR);
+        }
+        Dish oldDish = dishMapper.selectById(dto.getId());
+        if (oldDish == null) {
+            throw new BaseException(ResultCode.NOT_FOUND);
         }
         Dish dish = new Dish();
         BeanUtils.copyProperties(dto, dish);
@@ -77,6 +85,9 @@ public class DishServiceImpl implements DishService {
         dishFlavorMapper.delete(new LambdaQueryWrapper<DishFlavor>()
                 .eq(DishFlavor::getDishId, dto.getId()));
         saveFlavors(dto.getId(), dto.getFlavors());
+        // 分类可能被修改，新旧分类的缓存都要清
+        dishCacheService.evict(oldDish.getCategoryId());
+        dishCacheService.evict(dto.getCategoryId());
     }
 
     @Override
@@ -94,6 +105,8 @@ public class DishServiceImpl implements DishService {
                 .eq(DishFlavor::getDishId, id));
         // 清理 Redis 库存 key
         stockService.remove(id);
+        // 清除该分类的菜品列表缓存
+        dishCacheService.evict(dish.getCategoryId());
     }
 
     @Override
@@ -146,10 +159,16 @@ public class DishServiceImpl implements DishService {
 
     @Override
     public void enableOrDisable(Long id, Integer status) {
+        Dish oldDish = dishMapper.selectById(id);
+        if (oldDish == null) {
+            throw new BaseException(ResultCode.NOT_FOUND);
+        }
         Dish dish = new Dish();
         dish.setId(id);
         dish.setStatus(status);
         dishMapper.updateById(dish);
+        // 起售状态变化会影响 C 端列表，需清缓存
+        dishCacheService.evict(oldDish.getCategoryId());
     }
 
     @Override
