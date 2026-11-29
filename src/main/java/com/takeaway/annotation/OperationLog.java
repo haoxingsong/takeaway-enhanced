@@ -7,8 +7,8 @@ import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
 /**
- * 操作日志注解（预留）
- * 标注在需要记录操作日志的方法上，切面在后续阶段实现
+ * 操作日志注解
+ * 标注在需要记录操作日志的方法上，切面见 OperationLogAspect
  */
 @Target(ElementType.METHOD)
 @Retention(RetentionPolicy.RUNTIME)
@@ -17,4 +17,7 @@ public @interface OperationLog {
 
     /** 操作描述 */
     String value() default "";
+
+    /** 业务模块 */
+    String module() default "";
 }

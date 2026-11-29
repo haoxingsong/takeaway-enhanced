@@ -1,5 +1,6 @@
 package com.takeaway.controller;
 
+import com.takeaway.annotation.OperationLog;
 import com.takeaway.common.result.Result;
 import com.takeaway.dto.EmployeeDTO;
 import com.takeaway.dto.EmployeePageQueryDTO;
@@ -28,6 +29,7 @@ public class EmployeeController {
     private final EmployeeService employeeService;
 
     /** 新增员工 */
+    @OperationLog(module = "员工管理", value = "新增员工")
     @PostMapping
     public Result<Void> save(@Valid @RequestBody EmployeeDTO dto) {
         employeeService.save(dto);
@@ -35,6 +37,7 @@ public class EmployeeController {
     }
 
     /** 编辑员工 */
+    @OperationLog(module = "员工管理", value = "编辑员工")
     @PutMapping
     public Result<Void> update(@Valid @RequestBody EmployeeDTO dto) {
         employeeService.update(dto);
@@ -54,6 +57,7 @@ public class EmployeeController {
     }
 
     /** 启停用 */
+    @OperationLog(module = "员工管理", value = "修改员工状态")
     @PostMapping("/status/{status}")
     public Result<Void> enableOrDisable(@PathVariable Integer status, @RequestParam Long id) {
         employeeService.enableOrDisable(id, status);
