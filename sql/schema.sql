@@ -195,27 +195,7 @@ CREATE TABLE `order_detail` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单明细表';
 
 -- ------------------------------------------------------------
--- 10. 操作日志表 operation_log（AOP 增强）
--- ------------------------------------------------------------
-DROP TABLE IF EXISTS `operation_log`;
-CREATE TABLE `operation_log` (
-  `id`          BIGINT       NOT NULL COMMENT '主键',
-  `module`      VARCHAR(50)  DEFAULT NULL COMMENT '操作模块',
-  `operation`   VARCHAR(50)  DEFAULT NULL COMMENT '操作类型(INSERT/UPDATE/DELETE/SELECT)',
-  `method`      VARCHAR(255) DEFAULT NULL COMMENT '调用方法(全限定名)',
-  `params`      TEXT         COMMENT '请求参数(JSON)',
-  `user_id`     BIGINT       DEFAULT NULL COMMENT '操作人ID',
-  `user_name`   VARCHAR(32)  DEFAULT NULL COMMENT '操作人姓名',
-  `ip`          VARCHAR(45)  DEFAULT NULL COMMENT '操作IP',
-  `cost_time`   BIGINT       DEFAULT NULL COMMENT '耗时(毫秒)',
-  `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
-  PRIMARY KEY (`id`),
-  KEY `idx_create_time` (`create_time`),
-  KEY `idx_user_id` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
-
--- ------------------------------------------------------------
--- 11. 退款记录表 refund_record（退款增强）
+-- 10. 退款记录表 refund_record（退款增强）
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `refund_record`;
 CREATE TABLE `refund_record` (
@@ -234,7 +214,7 @@ CREATE TABLE `refund_record` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='退款记录表';
 
 -- ------------------------------------------------------------
--- 12. 收藏表 favorite（收藏增强）
+-- 11. 收藏表 favorite（收藏增强）
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `favorite`;
 CREATE TABLE `favorite` (
@@ -247,7 +227,7 @@ CREATE TABLE `favorite` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='收藏表';
 
 -- ------------------------------------------------------------
--- 13. 操作日志表 operation_log（AOP 记录管理端写操作）
+-- 12. 操作日志表 operation_log（AOP 记录管理端写操作）
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `operation_log`;
 CREATE TABLE `operation_log` (
