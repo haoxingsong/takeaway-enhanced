@@ -1,0 +1,17 @@
+# 构建上下文排除项：只保留 pom.xml 与 src
+target/
+.git/
+.gitignore
+.idea/
+.vscode/
+.screenshots/
+docs/
+sql/
+logs/
+upload/
+*.log
+*.md
+.env
+.env.*
+Dockerfile
+docker-compose.yml

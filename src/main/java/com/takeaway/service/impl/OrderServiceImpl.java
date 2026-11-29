@@ -225,12 +225,17 @@ public class OrderServiceImpl implements OrderService {
 
         // 事务提交后再投递延迟消息：避免事务回滚却已发出超时取消消息
         Long orderId = orders.getId();
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                orderTimeoutSender.send(orderId);
-            }
-        });
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    orderTimeoutSender.send(orderId);
+                }
+            });
+        } else {
+            // 无事务上下文（如单元测试）时直接投递
+            orderTimeoutSender.send(orderId);
+        }
 
         OrderSubmitVO vo = new OrderSubmitVO();
         vo.setId(orders.getId());
