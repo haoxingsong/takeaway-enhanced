@@ -17,6 +17,16 @@ public class RedisKeyConstant {
         return PREFIX + "lock:dish:" + dishId;
     }
 
+    /** 分类下起售菜品列表缓存 key */
+    public static String dishListKey(Long categoryId) {
+        return PREFIX + "dish:list:" + categoryId;
+    }
+
+    /** 菜品列表缓存重建锁 key */
+    public static String dishListLockKey(Long categoryId) {
+        return PREFIX + "lock:dish:list:" + categoryId;
+    }
+
     private RedisKeyConstant() {
     }
 }
