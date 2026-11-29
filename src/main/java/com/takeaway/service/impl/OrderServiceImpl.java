@@ -298,6 +298,16 @@ public class OrderServiceImpl implements OrderService {
 
     @Override
     @Transactional(rollbackFor = Exception.class)
+    public void cancelForRefund(Long orderId, String cancelReason) {
+        Orders orders = getOrder(orderId);
+        if (!OrderConstant.REFUNDING.equals(orders.getStatus())) {
+            throw new BaseException("订单不处于退款中状态");
+        }
+        doCancel(orders, cancelReason);
+    }
+
+    @Override
+    @Transactional(rollbackFor = Exception.class)
     public void adminCancel(OrdersCancelDTO dto) {
         Orders orders = getOrder(dto.getId());
         if (!OrderConstant.PENDING_PAYMENT.equals(orders.getStatus())

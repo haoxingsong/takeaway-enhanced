@@ -23,6 +23,9 @@ public class OrderConstant {
     /** 订单状态：6已取消 */
     public static final Integer CANCELLED = 6;
 
+    /** 订单状态：7退款中 */
+    public static final Integer REFUNDING = 7;
+
     /** 支付状态：0未支付 */
     public static final Integer UN_PAID = 0;
 
