@@ -37,8 +37,11 @@ Desktop.ini
 logs/
 upload/
 *.pid
+# Erlang / RabbitMQ 崩溃转储
+erl_crash.dump
 
 # ===== 本地配置（含敏感信息，仅提交 example 模板）=====
 application-local.yml
 application-dev.yml
 application-prod.yml
+.env

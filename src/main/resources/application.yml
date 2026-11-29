@@ -15,13 +15,33 @@ spring:
   # ---------- 数据源 MySQL ----------
   datasource:
     driver-class-name: com.mysql.cj.jdbc.Driver
-    url: jdbc:mysql://localhost:3306/takeaway?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:takeaway}?useUnicode=true&characterEncoding=utf-8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     # 账号密码通过环境变量覆盖，默认使用本地开发值
     username: ${DB_USERNAME:root}
     password: ${DB_PASSWORD:root}
     hikari:
       # 骨架阶段无数据库环境，跳过启动时的连接校验，避免 MySQL 未启动导致应用无法启动
       initialization-fail-timeout: 0
+
+  # ---------- Redis ----------
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      database: 0
+      timeout: 3000ms
+
+  # ---------- RabbitMQ ----------
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    virtual-host: /
+    listener:
+      simple:
+        # 消费失败不无限重投，避免超时取消消息重复消费打爆日志
+        acknowledge-mode: auto
 
 # ---------- MyBatis-Plus ----------
 mybatis-plus:
@@ -35,9 +55,9 @@ mybatis-plus:
 # ---------- JWT ----------
 jwt:
   # 生产环境务必通过环境变量覆盖为强随机密钥（至少 256bit）
-  secret: takeaway-enhanced-jwt-secret-key-please-change-in-production-2026
+  secret: ${JWT_SECRET:takeaway-enhanced-jwt-secret-key-please-change-in-production-2026}
   # token 过期时间，单位毫秒（默认 2 小时）
-  expire: 7200000
+  expire: ${JWT_EXPIRE:7200000}
 
 # ---------- Knife4j ----------
 knife4j:
@@ -45,7 +65,9 @@ knife4j:
 
 # ---------- 项目自定义配置 ----------
 takeaway:
-  # 订单超时自动取消时间，单位分钟
-  order-timeout-minutes: 15
+  # 订单超时自动取消时间，单位分钟（联调超时取消时可临时改为 1）
+  order-timeout-minutes: ${ORDER_TIMEOUT_MINUTES:15}
   # 菜品缓存过期时间，单位分钟
   dish-cache-minutes: 30
+  # 图片上传目录（模拟本地上传）
+  upload-dir: ./upload/

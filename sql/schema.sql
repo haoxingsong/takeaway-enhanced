@@ -195,27 +195,7 @@ CREATE TABLE `order_detail` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='订单明细表';
 
 -- ------------------------------------------------------------
--- 10. 操作日志表 operation_log（AOP 增强）
--- ------------------------------------------------------------
-DROP TABLE IF EXISTS `operation_log`;
-CREATE TABLE `operation_log` (
-  `id`          BIGINT       NOT NULL COMMENT '主键',
-  `module`      VARCHAR(50)  DEFAULT NULL COMMENT '操作模块',
-  `operation`   VARCHAR(50)  DEFAULT NULL COMMENT '操作类型(INSERT/UPDATE/DELETE/SELECT)',
-  `method`      VARCHAR(255) DEFAULT NULL COMMENT '调用方法(全限定名)',
-  `params`      TEXT         COMMENT '请求参数(JSON)',
-  `user_id`     BIGINT       DEFAULT NULL COMMENT '操作人ID',
-  `user_name`   VARCHAR(32)  DEFAULT NULL COMMENT '操作人姓名',
-  `ip`          VARCHAR(45)  DEFAULT NULL COMMENT '操作IP',
-  `cost_time`   BIGINT       DEFAULT NULL COMMENT '耗时(毫秒)',
-  `create_time` DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '操作时间',
-  PRIMARY KEY (`id`),
-  KEY `idx_create_time` (`create_time`),
-  KEY `idx_user_id` (`user_id`)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
-
--- ------------------------------------------------------------
--- 11. 退款记录表 refund_record（退款增强）
+-- 10. 退款记录表 refund_record（退款增强）
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `refund_record`;
 CREATE TABLE `refund_record` (
@@ -225,6 +205,8 @@ CREATE TABLE `refund_record` (
   `amount`       DECIMAL(10,2) NOT NULL COMMENT '退款金额',
   `reason`       VARCHAR(255)  DEFAULT NULL COMMENT '退款原因',
   `status`       TINYINT       NOT NULL DEFAULT 1 COMMENT '状态:1申请中 2已退款 3已拒绝',
+  `audit_remark` VARCHAR(255)  DEFAULT NULL COMMENT '审核备注',
+  `audit_time`   DATETIME      DEFAULT NULL COMMENT '审核时间',
   `create_time`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '申请时间',
   `update_time`  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',
   PRIMARY KEY (`id`),
@@ -232,7 +214,7 @@ CREATE TABLE `refund_record` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='退款记录表';
 
 -- ------------------------------------------------------------
--- 12. 收藏表 favorite（收藏增强）
+-- 11. 收藏表 favorite（收藏增强）
 -- ------------------------------------------------------------
 DROP TABLE IF EXISTS `favorite`;
 CREATE TABLE `favorite` (
@@ -243,3 +225,23 @@ CREATE TABLE `favorite` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_dish` (`user_id`, `dish_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='收藏表';
+
+-- ------------------------------------------------------------
+-- 12. 操作日志表 operation_log（AOP 记录管理端写操作）
+-- ------------------------------------------------------------
+DROP TABLE IF EXISTS `operation_log`;
+CREATE TABLE `operation_log` (
+  `id`            BIGINT       NOT NULL COMMENT '主键',
+  `module`        VARCHAR(64)  DEFAULT NULL COMMENT '业务模块',
+  `description`   VARCHAR(255) DEFAULT NULL COMMENT '操作描述',
+  `method`        VARCHAR(255) DEFAULT NULL COMMENT '方法签名',
+  `params`        TEXT         DEFAULT NULL COMMENT '请求参数（截断）',
+  `operator_id`   BIGINT       DEFAULT NULL COMMENT '操作人ID',
+  `operator_name` VARCHAR(64)  DEFAULT NULL COMMENT '操作人账号',
+  `cost_time`     BIGINT       DEFAULT NULL COMMENT '耗时(毫秒)',
+  `success`       TINYINT      NOT NULL DEFAULT 1 COMMENT '是否成功:1成功 0失败',
+  `error_msg`     VARCHAR(500) DEFAULT NULL COMMENT '异常信息',
+  `create_time`   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_create_time` (`create_time`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='操作日志表';
