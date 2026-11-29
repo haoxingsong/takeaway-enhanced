@@ -126,7 +126,7 @@ com.takeaway
 
 ### 方式一：Docker Compose（推荐）
 
-前置：安装 Docker Desktop（含 Compose v2）。
+前置：安装 Docker Desktop（含 Compose v2）。Windows 11 家庭版可先运行 `scripts\install-docker.ps1` 安装 WSL2 + Docker Desktop。
 
 ```bash
 # 一键构建并启动 MySQL + Redis + RabbitMQ + 应用
@@ -139,6 +139,17 @@ docker compose ps
 docker compose logs -f app
 ```
 
+Windows 也可直接使用项目脚本（自动启动 Docker、生成 .env、等待健康检查）：
+
+```powershell
+# 启动
+powershell -ExecutionPolicy Bypass -File .\scripts\start.ps1
+
+# 查看日志 / 停止
+powershell -ExecutionPolicy Bypass -File .\scripts\logs.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\stop.ps1
+```
+
 启动完成后：
 
 | 服务 | 地址 | 账号 |
@@ -147,7 +158,7 @@ docker compose logs -f app
 | 接口文档 | http://localhost:8080/doc.html | - |
 | 健康检查 | http://localhost:8080/health | - |
 | RabbitMQ 管理台 | http://localhost:15672 | `takeaway` / `takeaway123` |
-| MySQL | `localhost:3306` | `root` / `root` |
+| MySQL | `localhost:3307` | `root` / `root` |
 | Redis | `localhost:6379` | 无密码 |
 
 初始化账号：管理员 `admin / 123456`，普通员工 `zhangsan / 123456`，C 端用户 openid `mock_openid_001`。
